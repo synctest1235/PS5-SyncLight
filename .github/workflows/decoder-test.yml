@@ -61,6 +61,15 @@ jobs:
             --enable-swscale \
             --enable-decoder=h264 \
             --enable-parser=h264
+      - name: Test minimal FFmpeg decoder
+        run: |
+          gcc tests/ambilight/decoder_test.c \
+            -Iffmpeg-src \
+            ffmpeg-src/libavcodec/libavcodec.a \
+            ffmpeg-src/libavutil/libavutil.a \
+            -lm -pthread -lz \
+            -o minimal_decoder_test
 
+          ./minimal_decoder_test
           make -j2
 
