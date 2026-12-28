@@ -89,3 +89,15 @@ jobs:
             -o frame_test
 
           ./frame_test
+      - name: Install PS5 SDK
+        uses: ./.github/actions/payload-sdk
+        with:
+          platform: ps5
+          url: ${{ vars.PS5_PAYLOAD_SDK_URL }}
+          repo: ${{ vars.PS5_PAYLOAD_SDK_REPO }}
+          ref: ${{ vars.PS5_PAYLOAD_SDK_REF }}
+
+      - name: Check PS5 compiler
+        run: |
+          "$PS5_PAYLOAD_SDK/bin/prospero-clang" --version
+          "$PS5_PAYLOAD_SDK/bin/prospero-clang" -dumpmachine
