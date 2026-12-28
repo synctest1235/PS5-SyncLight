@@ -103,10 +103,10 @@ jobs:
           "$PS5_PAYLOAD_SDK/bin/prospero-clang" -dumpmachine
       - name: Build PS5 H264 decoder
         run: |
-          mkdir -p ffmpeg-ps5
+          git clone --depth 1 --branch n6.1.2 https://github.com/FFmpeg/FFmpeg.git ffmpeg-ps5
           cd ffmpeg-ps5
 
-          ../ffmpeg-src/configure \
+          ./configure \
             --enable-cross-compile \
             --arch=x86_64 \
             --target-os=freebsd \
