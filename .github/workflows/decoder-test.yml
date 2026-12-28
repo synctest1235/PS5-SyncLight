@@ -30,6 +30,7 @@ jobs:
 
       - name: Run decoder test
         run: ./decoder_test
+
       - name: Check compiler tools
         run: |
           clang --version
@@ -37,11 +38,13 @@ jobs:
           gcc --version
           make --version
           pkg-config --version
+
       - name: Check FFmpeg libraries
         run: |
           pkg-config --modversion libavcodec
           pkg-config --modversion libavutil
           pkg-config --static --libs libavcodec libavutil
+
       - name: Build minimal FFmpeg
         run: |
           git clone --depth 1 --branch n6.1.2 https://github.com/FFmpeg/FFmpeg.git ffmpeg-src
@@ -61,6 +64,10 @@ jobs:
             --enable-swscale \
             --enable-decoder=h264 \
             --enable-parser=h264
+
+          make -j2 libavcodec/libavcodec.a libavutil/libavutil.a libswscale/libswscale.a
+          ls -lh libavcodec/libavcodec.a libavutil/libavutil.a
+
       - name: Test minimal FFmpeg decoder
         run: |
           gcc tests/ambilight/decoder_test.c \
@@ -71,5 +78,3 @@ jobs:
             -o minimal_decoder_test
 
           ./minimal_decoder_test
-          make -j2 libavcodec/libavcodec.a libavutil/libavutil.a libswscale/libswscale.a
-          ls -lh libavcodec/libavcodec.a libavutil/libavutil.a
