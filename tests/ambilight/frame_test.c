@@ -6,7 +6,12 @@
 
 int main(void)
 {
+    #ifdef __linux__
     FILE *file = fopen("tests/ambilight/ps5-test.h264", "rb");
+    #else
+    freopen("/data/ambilight-frame.log", "w", stdout);
+    FILE *file = fopen("/data/ps5-test.h264", "rb");
+    #endif
 
     if (!file) {
         printf("ERROR: Cannot open gameplay sample\n");
