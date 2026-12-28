@@ -37,3 +37,8 @@ jobs:
           gcc --version
           make --version
           pkg-config --version
+      - name: Check FFmpeg libraries
+        run: |
+          pkg-config --modversion libavcodec
+          pkg-config --modversion libavutil
+          pkg-config --static --libs libavcodec libavutil
