@@ -63,3 +63,4 @@ jobs:
             --enable-parser=h264
 
           make -j2
+
