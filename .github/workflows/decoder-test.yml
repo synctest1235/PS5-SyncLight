@@ -128,3 +128,20 @@ jobs:
             --enable-parser=h264
 
           make -j2 libavcodec/libavcodec.a libavutil/libavutil.a libswscale/libswscale.a
+      - name: Link PS5 decoder test
+        run: |
+          "$PS5_PAYLOAD_SDK/bin/prospero-clang" \
+            tests/ambilight/decoder_test.c \
+            -Iffmpeg-ps5 \
+            ffmpeg-ps5/libavcodec/libavcodec.a \
+            ffmpeg-ps5/libavutil/libavutil.a \
+            -lm \
+            -o ps5-decoder-test.elf
+
+          file ps5-decoder-test.elf
+
+      - name: Upload decoder test
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS5-Decoder-Test
+          path: ps5-decoder-test.elf
