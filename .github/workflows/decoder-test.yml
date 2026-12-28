@@ -101,3 +101,30 @@ jobs:
         run: |
           "$PS5_PAYLOAD_SDK/bin/prospero-clang" --version
           "$PS5_PAYLOAD_SDK/bin/prospero-clang" -dumpmachine
+      - name: Build PS5 H264 decoder
+        run: |
+          mkdir -p ffmpeg-ps5
+          cd ffmpeg-ps5
+
+          ../ffmpeg-src/configure \
+            --enable-cross-compile \
+            --arch=x86_64 \
+            --target-os=freebsd \
+            --cc="$PS5_PAYLOAD_SDK/bin/prospero-clang" \
+            --disable-everything \
+            --disable-autodetect \
+            --disable-programs \
+            --disable-doc \
+            --disable-network \
+            --disable-x86asm \
+            --disable-asm \
+            --disable-pthreads \
+            --enable-static \
+            --disable-shared \
+            --enable-avcodec \
+            --enable-avutil \
+            --enable-swscale \
+            --enable-decoder=h264 \
+            --enable-parser=h264
+
+          make -j2 libavcodec/libavcodec.a libavutil/libavutil.a libswscale/libswscale.a
