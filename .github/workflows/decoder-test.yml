@@ -173,3 +173,14 @@ jobs:
             -o usb_device_test
 
           ./usb_device_test
+      - name: Build USB hardware test
+        run: |
+          "$PS5_PAYLOAD_SDK/bin/prospero-clang" \
+            tests/ambilight/usb_hardware_test.c \
+            -o ps5-usb-hardware-test.elf
+
+      - name: Upload USB hardware test
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS5-USB-Hardware-Test
+          path: ps5-usb-hardware-test.elf
