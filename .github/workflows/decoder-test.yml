@@ -184,3 +184,18 @@ jobs:
         with:
           name: PS5-USB-Hardware-Test
           path: ps5-usb-hardware-test.elf
+      - name: Build combined Ambilight test
+        run: |
+          "$PS5_PAYLOAD_SDK/bin/prospero-clang" \
+            tests/ambilight/ambilight_test.c \
+            -Iffmpeg-ps5 \
+            ffmpeg-ps5/libswscale/libswscale.a \
+            ffmpeg-ps5/libavcodec/libavcodec.a \
+            ffmpeg-ps5/libavutil/libavutil.a \
+            -o ps5-ambilight-test.elf
+
+      - name: Upload Ambilight test
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS5-Ambilight-Test
+          path: ps5-ambilight-test.elf
