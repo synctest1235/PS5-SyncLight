@@ -698,7 +698,7 @@ int main(int argc, char **argv) {
   int dependency_dumped = 0;
   int module_file_dump = 0;
   int diagnostic_open_only = 0;
-  int controller_enabled = PBS_PS5_CONTROLLER;
+  int controller_enabled = 0;
   /* "controller" re-enables the virtual pad after the registration breaker
    * switched it off (see controller.h). */
   int controller_forced = 0;
