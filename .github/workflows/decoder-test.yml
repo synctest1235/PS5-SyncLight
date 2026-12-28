@@ -144,3 +144,20 @@ jobs:
         with:
           name: PS5-Decoder-Test
           path: ps5-decoder-test.elf
+      - name: Link PS5 frame test
+        run: |
+          "$PS5_PAYLOAD_SDK/bin/prospero-clang" \
+            tests/ambilight/frame_test.c \
+            -Iffmpeg-ps5 \
+            ffmpeg-ps5/libswscale/libswscale.a \
+            ffmpeg-ps5/libavcodec/libavcodec.a \
+            ffmpeg-ps5/libavutil/libavutil.a \
+            -o ps5-frame-test.elf
+
+          file ps5-frame-test.elf
+
+      - name: Upload PS5 frame test
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS5-Frame-Test
+          path: ps5-frame-test.elf
