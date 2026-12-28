@@ -1,18 +1,20 @@
+
 #include <time.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <libavcodec/avcodec.h>
 #include <libavutil/pixfmt.h>
 #include <libswscale/swscale.h>
+#include "colour_map.h"
 
 int main(void)
 {
-    #ifdef __linux__
+#ifdef __linux__
     FILE *file = fopen("tests/ambilight/ps5-test.h264", "rb");
-    #else
+#else
     freopen("/data/ambilight-frame.log", "w", stdout);
     FILE *file = fopen("/data/ps5-test.h264", "rb");
-    #endif
+#endif
 
     if (!file) {
         printf("ERROR: Cannot open gameplay sample\n");
@@ -32,6 +34,7 @@ int main(void)
 
     uint8_t buffer[4096 + AV_INPUT_BUFFER_PADDING_SIZE] = {0};
     uint8_t rgb[32 * 18 * 3];
+    uint8_t leds[LED_COUNT][3];
 
     int frames = 0;
     struct timespec start, end;
@@ -89,6 +92,9 @@ int main(void)
 
                     frames++;
 
+                    // Convert gameplay colours to LED colours
+                    map_colours(rgb, leds);
+
                     if (frames == 1) {
                         printf("Resolution: %dx%d\n",
                                frame->width, frame->height);
@@ -98,6 +104,20 @@ int main(void)
 
                         printf("RGB frame size: %zu bytes\n",
                                sizeof(rgb));
+
+                        printf("\nLED COLOUR MAPPING\n");
+                        printf("Total LEDs: %d\n", LED_COUNT);
+
+                        for (int i = 0; i < LED_COUNT; i++) {
+                            printf("LED %02d: R=%u G=%u B=%u\n",
+                                   i + 1,
+                                   leds[i][0],
+                                   leds[i][1],
+                                   leds[i][2]);
+                        }
+
+                        printf("\n");
+                        fflush(stdout);
                     }
                 }
             }
@@ -107,15 +127,15 @@ int main(void)
         }
     }
 
-      clock_gettime(CLOCK_MONOTONIC, &end);
-        
-      double seconds = (end.tv_sec - start.tv_sec)
-      + (end.tv_nsec - start.tv_nsec) / 1000000000.0;
-        
-       printf("Decoded frames: %d\n", frames);
-       printf("Elapsed time: %.2f seconds\n", seconds);
-       printf("Decoding speed: %.2f FPS\n",
-       seconds > 0 ? frames / seconds : 0.0);
+    clock_gettime(CLOCK_MONOTONIC, &end);
+
+    double seconds = (end.tv_sec - start.tv_sec)
+        + (end.tv_nsec - start.tv_nsec) / 1000000000.0;
+
+    printf("Decoded frames: %d\n", frames);
+    printf("Elapsed time: %.2f seconds\n", seconds);
+    printf("Decoding speed: %.2f FPS\n",
+           seconds > 0 ? frames / seconds : 0.0);
 
     av_parser_close(parser);
     avcodec_free_context(&ctx);
@@ -129,5 +149,8 @@ int main(void)
     }
 
     printf("SUCCESS: Gameplay decoded into RGB colours\n");
+    printf("SUCCESS: All %d LED colours mapped\n", LED_COUNT);
+
+    fflush(stdout);
     return 0;
 }
