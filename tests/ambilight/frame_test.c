@@ -1,3 +1,4 @@
+#include <time.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <libavcodec/avcodec.h>
@@ -33,6 +34,8 @@ int main(void)
     uint8_t rgb[32 * 18 * 3];
 
     int frames = 0;
+    struct timespec start, end;
+    clock_gettime(CLOCK_MONOTONIC, &start);
     size_t bytes;
 
     while ((bytes = fread(buffer, 1, 4096, file)) > 0) {
@@ -104,7 +107,15 @@ int main(void)
         }
     }
 
-    printf("Decoded frames: %d\n", frames);
+      clock_gettime(CLOCK_MONOTONIC, &end);
+        
+      double seconds = (end.tv_sec - start.tv_sec)
+      + (end.tv_nsec - start.tv_nsec) / 1000000000.0;
+        
+       printf("Decoded frames: %d\n", frames);
+       printf("Elapsed time: %.2f seconds\n", seconds);
+       printf("Decoding speed: %.2f FPS\n",
+       seconds > 0 ? frames / seconds : 0.0);
 
     av_parser_close(parser);
     avcodec_free_context(&ctx);
