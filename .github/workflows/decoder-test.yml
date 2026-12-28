@@ -167,3 +167,9 @@ jobs:
             -o usb_frame_test
 
           ./usb_frame_test
+      - name: Validate USB frame integrity
+        run: |
+          gcc tests/ambilight/usb_device_test.c \
+            -o usb_device_test
+
+          ./usb_device_test
