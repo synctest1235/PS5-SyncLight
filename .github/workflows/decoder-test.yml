@@ -71,5 +71,5 @@ jobs:
             -o minimal_decoder_test
 
           ./minimal_decoder_test
-          make -j2
-
+          make -j2 libavcodec/libavcodec.a libavutil/libavutil.a libswscale/libswscale.a
+          ls -lh libavcodec/libavcodec.a libavutil/libavutil.a
