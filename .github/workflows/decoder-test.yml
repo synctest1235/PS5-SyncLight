@@ -78,3 +78,14 @@ jobs:
             -o minimal_decoder_test
 
           ./minimal_decoder_test
+      - name: Test gameplay frame decoding
+        run: |
+          gcc tests/ambilight/frame_test.c \
+            -Iffmpeg-src \
+            ffmpeg-src/libswscale/libswscale.a \
+            ffmpeg-src/libavcodec/libavcodec.a \
+            ffmpeg-src/libavutil/libavutil.a \
+            -lm -pthread -lz \
+            -o frame_test
+
+          ./frame_test
