@@ -135,7 +135,6 @@ jobs:
             -Iffmpeg-ps5 \
             ffmpeg-ps5/libavcodec/libavcodec.a \
             ffmpeg-ps5/libavutil/libavutil.a \
-            -lm \
             -o ps5-decoder-test.elf
 
           file ps5-decoder-test.elf
