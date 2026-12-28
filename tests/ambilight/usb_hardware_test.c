@@ -5,6 +5,8 @@
 #include <stdarg.h>
 #include <unistd.h>
 #include <dlfcn.h>
+#include "usb_frame.h"
+#include "usb_reports.h"
 
 typedef struct { char unused[45]; char message[3075]; } notify_t;
 int sceKernelSendNotificationRequest(int, notify_t *, size_t, int);
