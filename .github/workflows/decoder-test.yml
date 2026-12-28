@@ -30,3 +30,10 @@ jobs:
 
       - name: Run decoder test
         run: ./decoder_test
+      - name: Check compiler tools
+        run: |
+          clang --version
+          ld.lld --version
+          gcc --version
+          make --version
+          pkg-config --version
