@@ -1,4 +1,4 @@
-/* SyncLight live Ambilight + local diagnostics, v0.1 dashboard.
+/* SyncLight live Ambilight + local diagnostics, v0.2 dashboard.
  * Replace tests/ambilight/ambilight_test.c. Reuses usb_frame.h unchanged. */
 #include <stdio.h>
 #include <stdint.h>
@@ -208,6 +208,7 @@ static const char dashboard_html[] =
 "<section class=\"panel\"><h2>Session</h2><div class=\"details\"><div>Lighting <strong id=\"lighting\">--</strong></div><div>Target refresh <strong id=\"target\">--</strong></div><div>Control access <strong id=\"authState\">--</strong></div></div><p class=\"note\">Stopping releases the LED strip and closes this dashboard. PBS capture is unaffected. Launch Ambilight again to restart.</p></section>\n"
 "</div></div><footer>Local network only • PBS stream :7520 • SyncLight dashboard :7521</footer></main>\n"
 "<script>\n"
+"(() => {\n"
 "const $=s=>document.getElementById(s), set=(id,v)=>$(id).textContent=v;\n"
 "const seq=[...Array(7).keys()], top=[...Array(16).keys()].map(i=>22-i), left=[...Array(7).keys()].map(i=>23+i), right=seq.reverse(), dots={};\n"
 "for(const [id,arr] of [['top',top],['left',left],['right',right]]) for(const n of arr){const d=document.createElement('div');d.className='zone';dots[n]=d;$(id).append(d)}\n"
@@ -230,6 +231,7 @@ static const char dashboard_html[] =
 "$('brightness').oninput=e=>set('brightVal',e.target.value+'%');$('brightness').onchange=e=>command('brightness/'+e.target.value);\n"
 "$('limit').oninput=e=>set('limitVal',e.target.value+' FPS');$('limit').onchange=e=>command('limit/'+e.target.value);\n"
 "enabled();poll();\n"
+"})();\n"
 "</script></body></html>\n"
 ;
 
@@ -238,6 +240,11 @@ static void handle_client(int fd) {
     if(read_headers(fd,request,sizeof request)||
        sscanf(request,"%7s %191s",method,path)!=2) {
         reply(fd,400,"Bad Request","text/plain","Bad request");return;
+    }
+    /* Browsers may append tracking parameters to read-only URLs. */
+    if(!strcmp(method,"GET")){
+        char *query=strchr(path,'?');
+        if(query)*query=0;
     }
     if(!strcmp(method,"GET")&&!strcmp(path,"/")){
         reply(fd,200,"OK","text/html; charset=utf-8",dashboard_html);return;
