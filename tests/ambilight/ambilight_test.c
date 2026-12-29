@@ -1,4 +1,5 @@
 
+#include "usb_frame.h"
 #include <time.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -12,7 +13,7 @@ int main(void)
 #ifdef __linux__
     FILE *file = fopen("tests/ambilight/ps5-test.h264", "rb");
 #else
-    freopen("/data/ambilight-frame.log", "w", stdout);
+    freopen("/data/ambilight-test.log", "w", stdout);
     FILE *file = fopen("/data/ps5-test.h264", "rb");
 #endif
 
@@ -33,12 +34,16 @@ int main(void)
     if (avcodec_open2(ctx, codec, NULL) < 0) return 1;
 
     uint8_t buffer[4096 + AV_INPUT_BUFFER_PADDING_SIZE] = {0};
-    uint8_t rgb[32 * 18 * 3];
+    uint8_t rgb[32 * 18 * 3 + 64] = {0};
     uint8_t leds[LED_COUNT][3];
+    uint8_t reports[REPORT_COUNT][REPORT_SIZE];
 
     int frames = 0;
+    int usb_frames = 0;
+
     struct timespec start, end;
     clock_gettime(CLOCK_MONOTONIC, &start);
+
     size_t bytes;
 
     while ((bytes = fread(buffer, 1, 4096, file)) > 0) {
@@ -65,6 +70,7 @@ int main(void)
                 avcodec_send_packet(ctx, packet) == 0) {
 
                 while (avcodec_receive_frame(ctx, frame) == 0) {
+
                     struct SwsContext *sws = sws_getContext(
                         frame->width, frame->height,
                         frame->format,
@@ -95,6 +101,21 @@ int main(void)
                     // Convert gameplay colours to LED colours
                     map_colours(rgb, leds);
 
+                    // Generate USB reports
+                    build_usb_frame(
+                        rgb,
+                        (uint8_t)frames,
+                        reports
+                    );
+
+                    if (reports[0][0] != 0x53 ||
+                        reports[0][1] != 0x43) {
+                        printf("ERROR: Invalid USB frame\n");
+                        return 1;
+                    }
+
+                    usb_frames++;
+
                     if (frames == 1) {
                         printf("Resolution: %dx%d\n",
                                frame->width, frame->height);
@@ -102,8 +123,8 @@ int main(void)
                         printf("RGB sample: %u, %u, %u\n",
                                rgb[0], rgb[1], rgb[2]);
 
-                        printf("RGB frame size: %zu bytes\n",
-                               sizeof(rgb));
+                        printf("RGB frame size: %d bytes\n",
+                               32 * 18 * 3);
 
                         printf("\nLED COLOUR MAPPING\n");
                         printf("Total LEDs: %d\n", LED_COUNT);
@@ -114,6 +135,19 @@ int main(void)
                                    leds[i][0],
                                    leds[i][1],
                                    leds[i][2]);
+                        }
+
+                        printf("\nUSB REPORT GENERATION\n");
+                        printf("Reports per frame: %d\n",
+                               REPORT_COUNT);
+
+                        printf("Report size: %d bytes\n",
+                               REPORT_SIZE);
+
+                        printf("First USB report:\n");
+
+                        for (int i = 0; i < REPORT_SIZE; i++) {
+                            printf("%02X ", reports[0][i]);
                         }
 
                         printf("\n");
@@ -132,8 +166,13 @@ int main(void)
     double seconds = (end.tv_sec - start.tv_sec)
         + (end.tv_nsec - start.tv_nsec) / 1000000000.0;
 
-    printf("Decoded frames: %d\n", frames);
+    printf("\nDecoded frames: %d\n", frames);
+    printf("USB frames generated: %d\n", usb_frames);
+    printf("USB reports generated: %d\n",
+           usb_frames * REPORT_COUNT);
+
     printf("Elapsed time: %.2f seconds\n", seconds);
+
     printf("Decoding speed: %.2f FPS\n",
            seconds > 0 ? frames / seconds : 0.0);
 
@@ -149,7 +188,11 @@ int main(void)
     }
 
     printf("SUCCESS: Gameplay decoded into RGB colours\n");
-    printf("SUCCESS: All %d LED colours mapped\n", LED_COUNT);
+
+    printf("SUCCESS: All %d LED colours mapped\n",
+           LED_COUNT);
+
+    printf("SUCCESS: USB reports generated\n");
 
     fflush(stdout);
     return 0;
