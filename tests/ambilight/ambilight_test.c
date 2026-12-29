@@ -239,12 +239,12 @@ int main(void)
         goto cleanup;
 
     printf("Decoder initialized\n");
-    printf("Starting 30-second live Ambilight test\n");
+    printf("Starting continuous PS5 Ambilight\n");
 
     uint64_t start = now_ms();
     uint64_t last_update = 0;
 
-    while (now_ms() - start < TEST_SECONDS * 1000) {
+    while (access("/data/ambilight.stop", F_OK) != 0) {
 
         ssize_t bytes = recv(fd, buffer, 4096, 0);
 
