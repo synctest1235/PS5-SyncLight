@@ -1,4 +1,4 @@
-/* SyncLight live Ambilight + local diagnostics, v0.2 dashboard.
+/* SyncLight live Ambilight + local diagnostics, v0.3 dashboard.
  * Replace tests/ambilight/ambilight_test.c. Reuses usb_frame.h unchanged. */
 #include <stdio.h>
 #include <stdint.h>
@@ -20,7 +20,6 @@
 #define LIVE_PORT 7520
 #define DASH_PORT 7521
 #define STOP_PATH "/data/ambilight.stop"
-#define KEY_PATH "/data/ambilight-dashboard.key"
 
 static uint64_t now_ms(void) {
     struct timespec ts;
@@ -37,8 +36,7 @@ typedef struct {
 } stats_t;
 
 static pthread_mutex_t stats_mutex = PTHREAD_MUTEX_INITIALIZER;
-static stats_t stats = {.brightness=33,.limit=30};
-static char key[65];
+static stats_t stats = {.brightness=33,.limit=30,.controls=1};
 
 static stats_t snapshot(void) {
     pthread_mutex_lock(&stats_mutex);
@@ -98,41 +96,6 @@ static int header_value(const char *req,const char *name,char *out,size_t cap) {
         p=end+2;
     }
     return -1;
-}
-
-static void init_key(void) {
-    FILE *f=fopen(KEY_PATH,"r");
-    if(f) {
-        if(fgets(key,sizeof key,f)) key[strcspn(key,"\r\n")]=0;
-        fclose(f);
-    }
-    if(strlen(key)<16) {
-        unsigned char random[16];
-        int fd=open("/dev/urandom",O_RDONLY);
-        size_t n=0;
-        if(fd>=0) {
-            while(n<sizeof random) {
-                ssize_t r=read(fd,random+n,sizeof random-n);
-                if(r<0&&errno==EINTR)continue;
-                if(r<=0)break;
-                n+=(size_t)r;
-            }
-            close(fd);
-        }
-        if(n==sizeof random) {
-            for(size_t i=0;i<sizeof random;i++) snprintf(key+i*2,3,"%02x",random[i]);
-            int kfd=open(KEY_PATH,O_WRONLY|O_CREAT|O_TRUNC,0600);
-            if(kfd>=0) {
-                FILE *k=fdopen(kfd,"w");
-                if(k){fprintf(k,"%s\n",key);fclose(k);}else close(kfd);
-            }
-        } else key[0]=0;
-    }
-    pthread_mutex_lock(&stats_mutex);
-    stats.controls=strlen(key)>=16;
-    pthread_mutex_unlock(&stats_mutex);
-    if(snapshot().controls) printf("Dashboard key: %s\n",key);
-    else printf("Dashboard read-only: create %s with a private key of 16-64 characters, then relaunch.\n",KEY_PATH);
 }
 
 static void reply(int fd,int code,const char *reason,const char *type,const char *body) {
@@ -204,8 +167,8 @@ static const char dashboard_html[] =
 "<section class=\"panel\"><h2>Diagnostics</h2><div class=\"details\">\n"
 "<div>Stream <strong id=\"stream\">--</strong></div><div>Decoder <strong id=\"decoder\">--</strong></div><div>USB strip <strong id=\"usb\">--</strong></div><div>Resolution <strong id=\"resolution\">--</strong></div><div>Decoded frames <strong id=\"frames\">--</strong></div><div>LED updates <strong id=\"updates\">--</strong></div><div>USB reports sent <strong id=\"reports\">--</strong></div><div>Decode / USB errors <strong id=\"errors\">--</strong></div><div>Last frame age <strong id=\"age\">--</strong></div></div></section>\n"
 "</div><div>\n"
-"<section class=\"panel\"><h2>Lighting controls</h2><p>Enter the dashboard key from <code>/data/ambilight-live.log</code> to change settings.</p><input id=\"key\" type=\"password\" placeholder=\"Dashboard key\" autocomplete=\"off\"><div class=\"control\"><label for=\"brightness\">Brightness <strong id=\"brightVal\">33%</strong></label><input id=\"brightness\" type=\"range\" min=\"0\" max=\"33\" value=\"33\"></div><div class=\"control\"><label for=\"limit\">LED refresh limit <strong id=\"limitVal\">30 FPS</strong></label><input id=\"limit\" type=\"range\" min=\"5\" max=\"30\" value=\"30\"></div><div class=\"buttons\"><button data-command=\"pause\">Blackout</button><button data-command=\"resume\">Resume</button><button class=\"danger\" data-command=\"stop\">Stop sync service</button></div><p class=\"note\" id=\"notice\" role=\"status\"></p></section>\n"
-"<section class=\"panel\"><h2>Session</h2><div class=\"details\"><div>Lighting <strong id=\"lighting\">--</strong></div><div>Target refresh <strong id=\"target\">--</strong></div><div>Control access <strong id=\"authState\">--</strong></div></div><p class=\"note\">Stopping releases the LED strip and closes this dashboard. PBS capture is unaffected. Launch Ambilight again to restart.</p></section>\n"
+"<section class=\"panel\"><h2>Lighting controls</h2><div class=\"control\"><label for=\"brightness\">Brightness <strong id=\"brightVal\">33%</strong></label><input id=\"brightness\" type=\"range\" min=\"0\" max=\"33\" value=\"33\"></div><div class=\"control\"><label for=\"limit\">LED refresh limit <strong id=\"limitVal\">30 FPS</strong></label><input id=\"limit\" type=\"range\" min=\"5\" max=\"30\" value=\"30\"></div><div class=\"buttons\"><button data-command=\"pause\">Blackout</button><button data-command=\"resume\">Resume</button><button class=\"danger\" data-command=\"stop\">Stop sync service</button></div><p class=\"note\" id=\"notice\" role=\"status\"></p></section>\n"
+"<section class=\"panel\"><h2>Session</h2><div class=\"details\"><div>Lighting <strong id=\"lighting\">--</strong></div><div>Target refresh <strong id=\"target\">--</strong></div></div><p class=\"note\">Stopping releases the LED strip and closes this dashboard. PBS capture is unaffected. Launch Ambilight again to restart.</p></section>\n"
 "</div></div><footer>Local network only • PBS stream :7520 • SyncLight dashboard :7521</footer></main>\n"
 "<script>\n"
 "(() => {\n"
@@ -221,12 +184,12 @@ static const char dashboard_html[] =
 "try{let r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error('offline');let s=await r.json();online=true;locked=!s.controls;\n"
 "$('connection').classList.add('online');set('state',s.paused?'Blackout':s.decoder?'Live':'Starting');\n"
 "if(prev&&s.uptime_ms>prev.uptime_ms){let dt=(s.uptime_ms-prev.uptime_ms)/1000, fps=(s.frames-prev.frames)/dt;set('decode',fps.toFixed(1));set('ledfps',((s.updates-prev.updates)/dt).toFixed(1));set('bitrate',((s.bytes-prev.bytes)*8/dt/1e6).toFixed(2));chart(fps)}\n"
-"prev=s;set('uptime',uptime(s.uptime_ms));set('frames',fmt(s.frames));set('updates',fmt(s.updates));set('reports',fmt(s.reports));set('errors',s.decode_errors+' / '+s.usb_errors);set('resolution',s.width?s.width+' × '+s.height:'--');set('age',s.frame_age_ms<0?'--':s.frame_age_ms+' ms');set('stream',s.stream?'Connected':'Disconnected');set('decoder',s.decoder?'Ready':'Starting');set('usb',s.usb?'Claimed':'Disconnected');set('lighting',s.paused?'Blackout':'Screen sync');set('target',s.limit+' FPS');set('authState',s.controls?'Key required':'Read-only');if(!busy&&document.activeElement!==$('brightness')){$('brightness').value=s.brightness;set('brightVal',s.brightness+'%')}if(!busy&&document.activeElement!==$('limit')){$('limit').value=s.limit;set('limitVal',s.limit+' FPS')}\n"
+"prev=s;set('uptime',uptime(s.uptime_ms));set('frames',fmt(s.frames));set('updates',fmt(s.updates));set('reports',fmt(s.reports));set('errors',s.decode_errors+' / '+s.usb_errors);set('resolution',s.width?s.width+' × '+s.height:'--');set('age',s.frame_age_ms<0?'--':s.frame_age_ms+' ms');set('stream',s.stream?'Connected':'Disconnected');set('decoder',s.decoder?'Ready':'Starting');set('usb',s.usb?'Claimed':'Disconnected');set('lighting',s.paused?'Blackout':'Screen sync');set('target',s.limit+' FPS');if(!busy&&document.activeElement!==$('brightness')){$('brightness').value=s.brightness;set('brightVal',s.brightness+'%')}if(!busy&&document.activeElement!==$('limit')){$('limit').value=s.limit;set('limitVal',s.limit+' FPS')}\n"
 "s.zones.forEach((c,i)=>{if(dots[i])dots[i].style.background='rgb('+c.join(',')+')'});enabled();\n"
 "}catch(e){online=false;prev=null;$('connection').classList.remove('online');set('state','Offline');enabled()}\n"
 "finally{setTimeout(poll,1000)}\n"
 "}\n"
-"async function command(path){if(!$('key').value){set('notice','Enter your dashboard key first.');return}busy=true;enabled();try{let r=await fetch('/api/'+path,{method:'POST',headers:{'X-SyncLight-Key':$('key').value}});if(!r.ok)throw Error(r.status===403?'Incorrect key or controls disabled.':'Request failed: '+r.status);set('notice',path==='stop'?'Stop requested. Dashboard will close.':'Setting applied.')}catch(e){set('notice',e.message)}finally{busy=false;enabled()}}\n"
+"async function command(path){busy=true;enabled();try{let r=await fetch('/api/'+path,{method:'POST',headers:{'X-SyncLight-Control':'1'}});if(!r.ok)throw Error(r.status===403?'Request blocked. Open the dashboard using the local IP address.':'Request failed: '+r.status);set('notice',path==='stop'?'Stop requested. Dashboard will close.':'Setting applied.')}catch(e){set('notice',e.message)}finally{busy=false;enabled()}}\n"
 "for(const b of document.querySelectorAll('[data-command]'))b.onclick=()=>{if(b.dataset.command!=='stop'||confirm('Stop Ambilight and release the LED strip?'))command(b.dataset.command)}\n"
 "$('brightness').oninput=e=>set('brightVal',e.target.value+'%');$('brightness').onchange=e=>command('brightness/'+e.target.value);\n"
 "$('limit').oninput=e=>set('limitVal',e.target.value+' FPS');$('limit').onchange=e=>command('limit/'+e.target.value);\n"
@@ -255,9 +218,23 @@ static void handle_client(int fd) {
     if(strcmp(method,"POST")){
         reply(fd,404,"Not Found","text/plain","Not found");return;
     }
-    char supplied[100];
-    if(!snapshot().controls||header_value(request,"X-SyncLight-Key",supplied,sizeof supplied)||strcmp(supplied,key)){
-        reply(fd,403,"Forbidden","text/plain","Key required");return;
+    /* No password: require the dashboard's same-origin browser request.
+     * The non-secret custom header rejects cross-site form submissions.
+     * Verify the literal local IP Host to avoid DNS-rebinding requests. */
+    char supplied[16],host[128],expected[128],origin[160],expected_origin[160];
+    struct sockaddr_in local;
+    socklen_t local_len=sizeof local;
+    char local_ip[INET_ADDRSTRLEN];
+    if(header_value(request,"X-SyncLight-Control",supplied,sizeof supplied)||
+       strcmp(supplied,"1")||getsockname(fd,(struct sockaddr *)&local,&local_len)||
+       !inet_ntop(AF_INET,&local.sin_addr,local_ip,sizeof local_ip)){
+        reply(fd,403,"Forbidden","text/plain","Local dashboard requests only");return;
+    }
+    snprintf(expected,sizeof expected,"%s:%d",local_ip,DASH_PORT);
+    snprintf(expected_origin,sizeof expected_origin,"http://%s",expected);
+    if(header_value(request,"Host",host,sizeof host)||strcmp(host,expected)||
+       (!header_value(request,"Origin",origin,sizeof origin)&&strcmp(origin,expected_origin))){
+        reply(fd,403,"Forbidden","text/plain","Local dashboard requests only");return;
     }
     int accepted=1,v;
     pthread_mutex_lock(&stats_mutex);
@@ -313,7 +290,7 @@ static void *dashboard_thread(void *arg) {
 #ifdef DASHBOARD_HOST_TEST
 int main(void){
     signal(SIGPIPE,SIG_IGN);
-    stats.start=now_ms();stats.controls=1;strcpy(key,"host-test-key-1234");
+    stats.start=now_ms();
     stats.decoder=stats.stream=stats.usb=1;stats.width=1920;stats.height=1080;
     pthread_t thread;
     if(pthread_create(&thread,NULL,dashboard_thread,NULL))return 1;
@@ -411,7 +388,7 @@ int main(void) {
     uint8_t rgb[32*18*3+64]={0};
 
     stats.start=now_ms();
-    init_key();
+    printf("Dashboard controls enabled for local network (no key)\n");
     if(!pthread_create(&web,NULL,dashboard_thread,NULL))thread_started=1;
     else printf("Dashboard thread unavailable; sync will run without it\n");
 
